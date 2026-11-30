@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caja Almacén</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { margin: 0; background-color: #f0f2f5; display: flex; min-height: 100vh; }
+
+        /* Panel Izquierdo: Logo, Escáner y Precio Gigante */
+        .panel-izq { width: 60%; padding: 25px; display: flex; flex-direction: column; gap: 18px; }
+
+        .barra-superior {
+            display: flex; align-items: center; gap: 14px;
+            background: #fff; padding: 12px 18px; border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .logo-caja {
+            height: 54px; max-width: 140px; display: flex; align-items: center; justify-content: center;
+        }
+        .logo-caja img {
+            max-height: 100%; max-width: 100%; object-fit: contain; display: block;
+        }
+        .titulo-negocio { font-size: 1.35rem; font-weight: 800; color: #0f172a; }
+
+        .caja-escaner { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .caja-escaner label { font-size: 1.1rem; font-weight: bold; color: #555; display: block; margin-bottom: 8px; }
+        #input-codigo {
+            width: 100%; font-size: 1.8rem; padding: 12px; border: 3px solid #007bff;
+            border-radius: 8px; outline: none; background: #f8fbff;
+        }
+
+        /* Visor de Precio Principal */
+        .visor-precio {
+            background: #1e293b; color: white; padding: 30px; border-radius: 12px;
+            flex-grow: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+            position: relative;
+        }
+        #visor-nombre { font-size: 2.2rem; font-weight: 600; color: #cbd5e1; margin-bottom: 10px; }
+        #visor-valor { font-size: 5.5rem; font-weight: 800; color: #4ade80; line-height: 1; }
+        #btn-editar-rapido {
+            position: absolute; top: 15px; right: 15px; background: #334155; color: #fff;
+            border: 1px solid #64748b; padding: 8px 15px; border-radius: 6px; cursor: pointer; display: none; font-size: 1rem;
+        }
+        #btn-editar-rapido:hover { background: #475569; }
+
+        /* Botones Rápidos (Sin Código) */
+        .botones-rapidos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .btn-sin-codigo {
+            background: #fff; border: 2px solid #cbd5e1; padding: 15px; border-radius: 10px;
+            font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.1s;
+        }
+        .btn-sin-codigo:hover { background: #e2e8f0; border-color: #94a3b8; }
+
+        /* Panel Derecho: Lista de Compra (Boleta) */
+        .panel-der { width: 40%; background: #fff; border-left: 2px solid #e2e8f0; display: flex; flex-direction: column; }
+        .header-lista { padding: 20px; background: #0f172a; color: white; font-size: 1.4rem; font-weight: bold; }
+        #lista-items { flex-grow: 1; overflow-y: auto; padding: 15px; }
+        .item-fila {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 0; border-bottom: 1px solid #e2e8f0; font-size: 1.2rem;
+        }
+        .btn-borrar { background: #ef4444; color: white; border: none; border-radius: 5px; padding: 5px 10px; cursor: pointer; margin-left: 10px; }
+
+        .footer-total { padding: 20px; background: #f8fafc; border-top: 2px solid #cbd5e1; }
+        .total-texto { display: flex; justify-content: space-between; font-size: 2.2rem; font-weight: 800; color: #0f172a; margin-bottom: 15px; }
+        .btn-limpiar { width: 100%; padding: 15px; background: #16a34a; color: white; border: none; border-radius: 8px; font-size: 1.3rem; font-weight: bold; cursor: pointer; }
+        .btn-limpiar:hover { background: #15803d; }
+
+        /* Modal para Producto Nuevo / Editar */
+        .modal-fondo {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 100;
+        }
+        .modal-caja { background: white; padding: 30px; border-radius: 12px; width: 420px; }
+        .modal-caja h2 { margin-top: 0; color: #0f172a; }
+        .campo-modal { margin-bottom: 15px; }
+        .campo-modal label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .campo-modal input { width: 100%; padding: 10px; font-size: 1.2rem; border: 2px solid #cbd5e1; border-radius: 6px; }
+        .botones-modal { display: flex; gap: 10px; margin-top: 20px; }
+        .btn-guardar { flex: 1; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer; }
+        .btn-cancelar { padding: 12px 20px; background: #94a3b8; color: white; border: none; border-radius: 6px; font-size: 1.1rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="panel-izq">
+        <div class="barra-superior">
+            <div class="logo-caja">
+                <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo del almacén" onerror="this.style.display='none'">
+            </div>
+            <div class="titulo-negocio">Consulta de Precios y Caja</div>
+        </div>
+
+        <div class="caja-escaner">
+            <label for="input-codigo">🔫 Pistolear código de barras (o escribir y dar Enter):</label>
+            <input type="text" id="input-codigo" placeholder="Esperando lectura..." autofocus autocomplete="off">
+        </div>
+
+        <div class="visor-precio">
+            <button id="btn-editar-rapido" onclick="abrirModalEditar()">✏️ Cambiar Precio</button>
+            <div id="visor-nombre">Listo para escanear</div>
+            <div id="visor-valor">$0</div>
+        </div>
+
+        <div>
+            <div style="font-weight: bold; color: #475569; margin-bottom: 8px;">Productos sin código (Agregar monto manual):</div>
+            <div class="botones-rapidos">
+                <button class="btn-sin-codigo" onclick="agregarManual('Pan')">🥖 Pan</button>
+                <button class="btn-sin-codigo" onclick="agregarManual('Fiambre / Queso')">🧀 Fiambre / Queso</button>
+                <button class="btn-sin-codigo" onclick="agregarManual('Verdura / Fruta')">🥬 Verdura / Fruta</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-der">
+        <div class="header-lista">🛒 Detalle de la Venta</div>
+        <div id="lista-items"></div>
+        <div class="footer-total">
+            <div class="total-texto">
+                <span>TOTAL:</span>
+                <span id="total-venta">$0</span>
+            </div>
+            <button class="btn-limpiar" onclick="limpiarVenta()">✅ Nueva Venta (Limpiar)</button>
+        </div>
+    </div>
+
+    <!-- Modal Registro / Edición -->
+    <div class="modal-fondo" id="modal">
+        <div class="modal-caja">
+            <h2 id="modal-titulo">Producto Nuevo</h2>
+            <div class="campo-modal">
+                <label>Código de Barras:</label>
+                <input type="text" id="modal-codigo" readonly style="background: #e2e8f0;">
+            </div>
+            <div class="campo-modal">
+                <label>Nombre del Producto:</label>
+                <input type="text" id="modal-nombre" placeholder="Ej: Galletas Tritón">
+            </div>
+            <div class="campo-modal">
+                <label>Precio ($):</label>
+                <input type="number" id="modal-precio" placeholder="Ej: 1200">
+            </div>
+            <div class="botones-modal">
+                <button class="btn-cancelar" onclick="cerrarModal()">Cancelar</button>
+                <button class="btn-guardar" onclick="guardarProducto()">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const inputCodigo = document.getElementById('input-codigo');
+        const modal = document.getElementById('modal');
+        let carrito = [];
+        let productoActual = null;
+
+        const formatoPesos = (valor) => '$' + valor.toLocaleString('es-CL');
+
+        document.addEventListener('click', (e) => {
+            if (modal.style.display !== 'flex' && e.target.tagName !== 'BUTTON') {
+                inputCodigo.focus();
+            }
+        });
+
+        inputCodigo.addEventListener('keypress', async (e) => {
+            if (e.key === 'Enter') {
+                const codigo = inputCodigo.value.trim();
+                inputCodigo.value = '';
+                if (!codigo) return;
+
+                const res = await fetch(`/api/producto/${codigo}`);
+                const data = await res.json();
+
+                if (data.encontrado) {
+                    mostrarYAgregar(data.codigo, data.nombre, data.precio);
+                } else {
+                    abrirModalNuevo(codigo);
+                }
+            }
+        });
+
+        function mostrarYAgregar(codigo, nombre, precio) {
+            productoActual = { codigo, nombre, precio };
+            document.getElementById('visor-nombre').innerText = nombre;
+            document.getElementById('visor-valor').innerText = formatoPesos(precio);
+            document.getElementById('btn-editar-rapido').style.display = codigo ? 'block' : 'none';
+
+            carrito.push({ nombre, precio });
+            renderizarCarrito();
+        }
+
+        function agregarManual(categoria) {
+            const montoStr = prompt(`Ingresa el valor en pesos para ${categoria}:`);
+            if (montoStr && !isNaN(montoStr) && parseInt(montoStr) > 0) {
+                mostrarYAgregar(null, categoria, parseInt(montoStr));
+            }
+            inputCodigo.focus();
+        }
+
+        function renderizarCarrito() {
+            const lista = document.getElementById('lista-items');
+            lista.innerHTML = '';
+            let total = 0;
+
+            carrito.forEach((item, index) => {
+                total += item.precio;
+                lista.innerHTML += `
+                    <div class="item-fila">
+                        <span>${item.nombre}</span>
+                        <div>
+                            <strong>${formatoPesos(item.precio)}</strong>
+                            <button class="btn-borrar" onclick="eliminarItem(${index})">X</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('total-venta').innerText = formatoPesos(total);
+        }
+
+        function eliminarItem(index) {
+            carrito.splice(index, 1);
+            renderizarCarrito();
+            inputCodigo.focus();
+        }
+
+        function limpiarVenta() {
+            carrito = [];
+            renderizarCarrito();
+            document.getElementById('visor-nombre').innerText = 'Listo para escanear';
+            document.getElementById('visor-valor').innerText = '$0';
+            document.getElementById('btn-editar-rapido').style.display = 'none';
+            inputCodigo.focus();
+        }
+
+        function abrirModalNuevo(codigo) {
+            document.getElementById('modal-titulo').innerText = '🆕 Producto Nuevo';
+            document.getElementById('modal-codigo').value = codigo;
+            document.getElementById('modal-nombre').value = '';
+            document.getElementById('modal-precio').value = '';
+            modal.style.display = 'flex';
+            document.getElementById('modal-nombre').focus();
+        }
+
+        function abrirModalEditar() {
+            if (!productoActual || !productoActual.codigo) return;
+            document.getElementById('modal-titulo').innerText = '✏️ Editar Precio';
+            document.getElementById('modal-codigo').value = productoActual.codigo;
+            document.getElementById('modal-nombre').value = productoActual.nombre;
+            document.getElementById('modal-precio').value = productoActual.precio;
+            modal.style.display = 'flex';
+            document.getElementById('modal-precio').focus();
+        }
+
+        function cerrarModal() {
+            modal.style.display = 'none';
+            inputCodigo.focus();
+        }
+
+        async function guardarProducto() {
+            const codigo = document.getElementById('modal-codigo').value;
+            const nombre = document.getElementById('modal-nombre').value.trim();
+            const precio = document.getElementById('modal-precio').value;
+
+            if (!nombre || !precio) {
+                alert('Por favor completa el nombre y el precio.');
+                return;
+            }
+
+            const res = await fetch('/api/producto', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ codigo, nombre, precio: parseInt(precio) })
+            });
+
+            const data = await res.json();
+            if (data.ok) {
+                cerrarModal();
+                mostrarYAgregar(data.codigo, data.nombre, data.precio);
+            }
+        }
+
+        document.getElementById('modal-precio').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') guardarProducto();
+        });
+    </script>
+</body>
+</html>
